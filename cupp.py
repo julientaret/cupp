@@ -332,13 +332,30 @@ def interactive():
     profile["wifeb"] = wifeb
     print("\r\n")
 
-    profile["kid"] = input("> Child's name: ").lower()
-    profile["kidn"] = input("> Child's nickname: ").lower()
-    kidb = input("> Child's birthdate (DDMMYYYY): ")
-    while len(kidb) != 0 and len(kidb) != 8:
-        print("\r\n[-] You must enter 8 digits for birthday!")
+    # Collect children: first child, then optionally more (leave empty to stop)
+    profile["kids"] = []
+    kid_name = input("> Child's name (leave empty if none): ").lower().strip()
+    if kid_name:
+        kid_nick = input("> Child's nickname: ").lower()
         kidb = input("> Child's birthdate (DDMMYYYY): ")
-    profile["kidb"] = kidb
+        while len(kidb) != 0 and len(kidb) != 8:
+            print("\r\n[-] You must enter 8 digits for birthday!")
+            kidb = input("> Child's birthdate (DDMMYYYY): ")
+        profile["kids"].append({"kid": kid_name, "kidn": kid_nick, "kidb": kidb})
+        # Ask for additional children; leave empty to finish
+        while True:
+            more = input("> Another child? (leave empty if none): ").strip()
+            if not more:
+                break
+            kid_name = input("> Child's name: ").lower().strip()
+            if not kid_name:
+                break
+            kid_nick = input("> Child's nickname: ").lower()
+            kidb = input("> Child's birthdate (DDMMYYYY): ")
+            while len(kidb) != 0 and len(kidb) != 8:
+                print("\r\n[-] You must enter 8 digits for birthday!")
+                kidb = input("> Child's birthdate (DDMMYYYY): ")
+            profile["kids"].append({"kid": kid_name, "kidn": kid_nick, "kidb": kidb})
     print("\r\n")
 
     profile["pet"] = input("> Pet's name: ").lower()
@@ -408,14 +425,6 @@ def generate_wordlist_from_profile(profile):
     wifeb_dd = profile["wifeb"][:2]
     wifeb_mm = profile["wifeb"][2:4]
 
-    kidb_yy = profile["kidb"][-2:]
-    kidb_yyy = profile["kidb"][-3:]
-    kidb_yyyy = profile["kidb"][-4:]
-    kidb_xd = profile["kidb"][1:2]
-    kidb_xm = profile["kidb"][3:4]
-    kidb_dd = profile["kidb"][:2]
-    kidb_mm = profile["kidb"][2:4]
-
     # Convert first letters to uppercase...
 
     nameup = profile["name"].title()
@@ -423,8 +432,6 @@ def generate_wordlist_from_profile(profile):
     nickup = profile["nick"].title()
     wifeup = profile["wife"].title()
     wifenup = profile["wifen"].title()
-    kidup = profile["kid"].title()
-    kidnup = profile["kidn"].title()
     petup = profile["pet"].title()
     companyup = profile["company"].title()
 
@@ -441,8 +448,12 @@ def generate_wordlist_from_profile(profile):
     rev_nickup = nickup[::-1]
     rev_wife = profile["wife"][::-1]
     rev_wifeup = wifeup[::-1]
-    rev_kid = profile["kid"][::-1]
-    rev_kidup = kidup[::-1]
+
+    # Build reverse and child-related lists from all children
+    rev_k = []
+    for c in profile["kids"]:
+        rev_k.append(c["kid"][::-1])
+        rev_k.append(c["kid"].title()[::-1])
 
     reverse = [
         rev_name,
@@ -451,12 +462,10 @@ def generate_wordlist_from_profile(profile):
         rev_nickup,
         rev_wife,
         rev_wifeup,
-        rev_kid,
-        rev_kidup,
     ]
+    reverse.extend(rev_k)
     rev_n = [rev_name, rev_nameup, rev_nick, rev_nickup]
     rev_w = [rev_wife, rev_wifeup]
-    rev_k = [rev_kid, rev_kidup]
     # Let's do some serious work! This will be a mess of code, but... who cares? :)
 
     # Birthdays combinations
@@ -504,23 +513,33 @@ def generate_wordlist_from_profile(profile):
                     ):
                         wbdss.append(wbds1 + wbds2 + wbds3)
 
-                # and a child...
-    kbds = [kidb_yy, kidb_yyy, kidb_yyyy, kidb_xd, kidb_xm, kidb_dd, kidb_mm]
-
+    # Child birthdate combinations: aggregate from all children
     kbdss = []
-
-    for kbds1 in kbds:
-        kbdss.append(kbds1)
-        for kbds2 in kbds:
-            if kbds.index(kbds1) != kbds.index(kbds2):
-                kbdss.append(kbds1 + kbds2)
-                for kbds3 in kbds:
-                    if (
-                        kbds.index(kbds1) != kbds.index(kbds2)
-                        and kbds.index(kbds2) != kbds.index(kbds3)
-                        and kbds.index(kbds1) != kbds.index(kbds3)
-                    ):
-                        kbdss.append(kbds1 + kbds2 + kbds3)
+    for c in profile["kids"]:
+        if not c.get("kidb"):
+            continue
+        kidb = c["kidb"]
+        kbds = [
+            kidb[-2:],
+            kidb[-3:],
+            kidb[-4:],
+            kidb[1:2],
+            kidb[3:4],
+            kidb[:2],
+            kidb[2:4],
+        ]
+        for kbds1 in kbds:
+            kbdss.append(kbds1)
+            for kbds2 in kbds:
+                if kbds.index(kbds1) != kbds.index(kbds2):
+                    kbdss.append(kbds1 + kbds2)
+                    for kbds3 in kbds:
+                        if (
+                            kbds.index(kbds1) != kbds.index(kbds2)
+                            and kbds.index(kbds2) != kbds.index(kbds3)
+                            and kbds.index(kbds1) != kbds.index(kbds3)
+                        ):
+                            kbdss.append(kbds1 + kbds2 + kbds3)
 
                 # string combinations....
 
@@ -544,14 +563,21 @@ def generate_wordlist_from_profile(profile):
         surnameup,
     ]
 
-    kombinak = [
-        profile["kid"],
-        profile["kidn"],
-        kidup,
-        kidnup,
-        profile["surname"],
-        surnameup,
-    ]
+    # Child name combinations: aggregate from all children
+    kombinak = []
+    for c in profile["kids"]:
+        kidup = c["kid"].title()
+        kidnup = c["kidn"].title()
+        kombinak.extend(
+            [
+                c["kid"],
+                c["kidn"],
+                kidup,
+                kidnup,
+                profile["surname"],
+                surnameup,
+            ]
+        )
 
     kombinaa = []
     for kombina1 in kombina:
